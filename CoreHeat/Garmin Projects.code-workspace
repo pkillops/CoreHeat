@@ -1,0 +1,11 @@
+{
+	"folders": [
+		{
+			"name": "CoreHeat",
+			"path": "."
+		}
+	],
+	"settings": {
+		"monkeyC.jungleFiles": "${workspaceFolder:CoreHeat}/monkey.jungle"
+	}
+}

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<properties>
+    <property id="fitFileMode" type="number">0</property>
+    <property id="activityType" type="number">1</property>
+</properties>

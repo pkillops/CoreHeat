@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>CoreHeat — Garmin Sauna App UI</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          'sauna-orange': '#ff4400',
+          'plunge-blue': '#00ebff',
+          'dev-bg': '#0a0c10',
+          'dev-card': '#161b22',
+          'dev-border': '#30363d',
+          'dev-text-muted': '#8b949e',
+          // Heat palette
+          'heat-orange-1': '#CC4422',
+          'heat-orange-2': '#DD5533',
+          'heat-orange-3': '#EE7744',
+          'heat-orange-4': '#FF9955',
+          'heat-yellow':   '#FFFF00',
+          'hud-red-base':  '#3A0A10',
+          'hud-red-alt':   '#4A1018',
+          'hud-red-dark':  '#200508',
+          // Cool palette
+          'cool-cyan-1':   '#2266AA',
+          'cool-cyan-2':   '#3388CC',
+          'cool-cyan-3':   '#55AADD',
+          'cool-cyan-4':   '#88CCEE',
+          'cool-accent':   '#00CCFF',
+          'cool-blue-base':'#0A1A3A',
+          'cool-blue-alt': '#102848',
+          'cool-blue-dark':'#060E20',
+          'capsule-blue':  '#1E90FF',
+          'battery-green': '#00DD44',
+          'hud-bg':        '#0A0A0A',
+        },
+        fontFamily: {
+          lexend: ['Lexend', 'sans-serif'],
+          mono: ['JetBrains Mono', 'monospace'],
+        }
+      }
+    }
+  }
+</script>
+<style>
+  /* ── Reset & base ── */
+  *, *::before, *::after { box-sizing: border-box; }
+
+  body {
+    background: #0a0c10;
+    color: #e6edf3;
+    font-family: 'Lexend', sans-serif;
+    min-height: 100vh;
+    margin: 0;
+  }
+
+  /* ── Watch face shell ── */
+  .watch-shell {
+    width: 416px;
+    height: 416px;
+    border-radius: 50%;
+    background: #0A0A0A;
+    border: 10px solid #1a1a1a;
+    overflow: hidden;
+    position: relative;
+    box-shadow:
+      0 0 0 2px #333,
+      0 0 40px rgba(0,0,0,0.8),
+      inset 0 0 20px rgba(0,0,0,0.6);
+    flex-shrink: 0;
+  }
+
+  /* ── Warming theme ── */
+  .watch-warming {
+    box-shadow:
+      0 0 0 2px #CC4422,
+      0 0 60px rgba(204,68,34,0.35),
+      0 0 120px rgba(255,68,0,0.15),
+      inset 0 0 20px rgba(0,0,0,0.6);
+  }
+
+  /* ── Cooling theme ── */
+  .watch-cooling {
+    box-shadow:
+      0 0 0 2px #2266AA,
+      0 0 60px rgba(0,204,255,0.3),
+      0 0 120px rgba(0,204,255,0.1),
+      inset 0 0 20px rgba(0,0,0,0.6);
+  }
+
+  /* ── Inner panel ── */
+  .hud-panel {
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+    border: 1px solid transparent;
+    transition: background 0.4s ease, border-color 0.4s ease;
+    padding: 44px 24px 24px 24px;
+  }
+
+  .hud-panel.warming {
+    background: #3A0A10;
+    border-color: #CC4422;
+  }
+
+  .hud-panel.cooling {
+    background: #0A1A3A;
+    border-color: #2266AA;
+  }
+
+  /* ── Heat strip ── */
+  .heat-strip {
+    height: 3px;
+    display: flex;
+    width: 100%;
+    transition: opacity 0.4s;
+  }
+
+  .heat-strip-seg {
+    flex: 1;
+    transition: background 0.4s;
+  }
+
+  /* ── Rows ── */
+  .hud-header      { flex: 0 0 8%;  position: relative; padding: 0 12px 0 32px; display: flex; align-items: flex-end; gap: 6px; transition: background 0.4s; }
+  .hud-top-data    { flex: 0 0 16%; display: flex; align-items: center; padding: 0 12px 0 32px; position: relative; }
+  .hud-main-timer  { flex: 0 0 30%; display: flex; align-items: center; justify-content: center; position: relative; }
+  .hud-bottom-data { flex: 0 0 16%; display: flex; align-items: center; padding: 0 12px 0 32px; position: relative; }
+  .hud-bottom-label{ flex: 0 0 14%; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .hud-footer      { flex: 1;       display: flex; align-items: center; justify-content: center; position: relative; transition: background 0.4s; }
+
+  .warming .hud-header  { background: #4A1018; }
+  .warming .hud-footer  { background: #200508; }
+  .cooling .hud-header  { background: #102848; }
+  .cooling .hud-footer  { background: #060E20; }
+
+  /* ── Dividers ── */
+  .divider {
+    position: absolute;
+    top: 0; left: 8px; right: 8px;
+    height: 1px;
+    transition: background 0.4s;
+  }
+
+  .warming .divider { background: #CC4422; }
+  .cooling .divider { background: #2266AA; }
+
+  /* ── Page dots (left side) ── */
+  .page-dots {
+    position: absolute;
+    left: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.35);
+    transition: all 0.3s;
+  }
+
+  .dot.active {
+    width: 6px;
+    height: 6px;
+    background: #fff;
+  }
+
+  /* ── Capsule ── */
+  .capsule {
+    border-radius: 99px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    font-weight: 500;
+    white-space: nowrap;
+    padding: 0 6px;
+    line-height: 1;
+    transition: background 0.4s;
+  }
+
+  /* ── Z-badge ── */
+  .z-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 8px;
+    font-weight: 700;
+    padding: 2px 4px;
+    border-radius: 3px;
+    transition: background 0.4s, color 0.4s;
+    flex-shrink: 0;
+  }
+
+  .warming .z-badge { background: #200508; color: #FFFF00; }
+  .cooling .z-badge { background: #060E20; color: #00CCFF; }
+
+  /* ── Main timer ── */
+  .main-timer-text {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    font-size: 48px;
+    letter-spacing: 2px;
+    text-shadow: 2px 2px 0 rgba(0,0,0,0.6);
+    color: #fff;
+    transition: text-shadow 0.4s;
+  }
+
+  .warming .main-timer-text { text-shadow: 2px 2px 8px rgba(204,68,34,0.4); }
+  .cooling .main-timer-text { text-shadow: 2px 2px 8px rgba(0,204,255,0.3); }
+
+  /* ── Value text ── */
+  .value-large {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 28px;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1;
+  }
+
+  .value-unit {
+    font-size: 10px;
+    color: #BBBBBB;
+    font-family: 'JetBrains Mono', monospace;
+    margin-left: 4px;
+  }
+
+  /* ── Screen transition ── */
+  .screen-content {
+    transition: opacity 0.25s ease;
+  }
+
+  .screen-content.fade-out { opacity: 0; }
+  .screen-content.fade-in  { opacity: 1; }
+
+  /* ── Phase toggle button ── */
+  .phase-btn {
+    border: none;
+    border-radius: 99px;
+    font-family: 'Lexend', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 8px 20px;
+    transition: all 0.3s;
+    letter-spacing: 0.05em;
+  }
+
+  /* ── Page nav button ── */
+  .nav-btn {
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    background: #161b22;
+    color: #e6edf3;
+    font-family: 'Lexend', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 8px 16px;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .nav-btn:hover { background: #21262d; border-color: #484f58; }
+
+  /* ── Screen label chip ── */
+  .screen-chip {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 99px;
+    border: 1px solid #30363d;
+    color: #8b949e;
+    background: #161b22;
+  }
+
+  /* ── App shell control panel ── */
+  .control-panel {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 16px;
+    padding: 24px;
+    width: 260px;
+    flex-shrink: 0;
+  }
+
+  /* ── Stat row ── */
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 0;
+    border-bottom: 1px solid #21262d;
+    font-size: 11px;
+  }
+
+  .stat-row:last-child { border-bottom: none; }
+  .stat-label { color: #8b949e; font-family: 'JetBrains Mono', monospace; }
+  .stat-value { color: #e6edf3; font-family: 'JetBrains Mono', monospace; font-weight: 500; }
+
+  /* ── Icon SVGs ── */
+  .icon { display: inline-block; }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: #0a0c10; }
+  ::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
+
+  /* ── Live indicator ── */
+  @keyframes pulse { 0%,100%{ opacity:1 } 50%{ opacity:0.4 } }
+  .live-dot { animation: pulse 1.5s ease-in-out infinite; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════ HEADER ═══ -->
+<header style="border-bottom:1px solid #30363d; background:#161b22; position:sticky; top:0; z-index:50;">
+  <div style="max-width:1100px; margin:0 auto; padding:14px 24px; display:flex; justify-content:space-between; align-items:center;">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <div style="width:32px; height:32px; background:#ff4400; border-radius:8px; display:flex; align-items:center; justify-content:center;">
+        <!-- flame icon -->
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="white">
+          <path d="M12 2c0 0-4 4.5-4 9a4 4 0 008 0c0-1.5-.5-3-1-4 0 0-1 2-2 2s-1-1-1-2V2z"/>
+          <path d="M12 14c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2z" fill="rgba(255,200,100,0.8)"/>
+        </svg>
+      </div>
+      <div>
+        <span style="font-weight:700; font-size:16px; letter-spacing:-0.3px;">CoreHeat</span>
+        <span style="color:#8b949e; font-size:12px; margin-left:8px; font-family:'JetBrains Mono',monospace;">v1.1.0</span>
+      </div>
+    </div>
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span style="display:flex; align-items:center; gap:6px; font-size:11px; color:#3fb950; font-family:'JetBrains Mono',monospace;">
+        <span class="live-dot" style="width:6px; height:6px; background:#3fb950; border-radius:50%; display:inline-block;"></span>
+        LIVE PREVIEW
+      </span>
+      <span style="padding:3px 10px; background:rgba(34,100,34,0.25); color:#3fb950; font-size:11px; font-family:'JetBrains Mono',monospace; border:1px solid #238636; border-radius:99px;">Build Passing</span>
+    </div>
+  </div>
+</header>
+
+<!-- ═══════════════════════════════════════════════════════ MAIN ═══ -->
+<main style="max-width:1100px; margin:0 auto; padding:40px 24px;">
+
+  <!-- ── Title ── -->
+  <div style="margin-bottom:40px;">
+    <h1 style="font-size:28px; font-weight:700; margin:0 0 8px; letter-spacing:-0.5px;">Garmin Sauna App</h1>
+    <p style="color:#8b949e; font-size:14px; margin:0;">Interactive UI Preview — Epix Gen 2 · 416×416px · Connect IQ 6.2+</p>
+  </div>
+
+  <!-- ── Main layout: watch + controls ── -->
+  <div style="display:flex; gap:40px; align-items:flex-start; flex-wrap:wrap;">
+
+    <!-- ── Watch Preview ── -->
+    <div style="display:flex; flex-direction:column; align-items:center; gap:16px;">
+
+      <!-- Screen label -->
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span id="screen-chip" class="screen-chip">Screen 1 / 5 — Heart Rate</span>
+      </div>
+
+      <!-- The watch face -->
+      <div id="watch-shell" class="watch-shell watch-warming">
+        <div id="hud-panel" class="hud-panel warming">
+
+          <!-- ── HEADER ── -->
+          <div class="hud-header" id="hud-header">
+            <!-- Heat strip -->
+            <div class="heat-strip" id="heat-strip" style="position:absolute; top:0; left:0; right:0;">
+              <div class="heat-strip-seg" id="strip-1" style="background:#CC4422;"></div>
+              <div class="heat-strip-seg" id="strip-2" style="background:#DD5533;"></div>
+              <div class="heat-strip-seg" id="strip-3" style="background:#EE7744;"></div>
+              <div class="heat-strip-seg" id="strip-4" style="background:#FF9955;"></div>
+              <div class="heat-strip-seg" id="strip-5" style="background:#FFFF00;"></div>
+            </div>
+            <!-- Page title -->
+            <div style="display:flex; align-items:center; gap:6px; margin-top:8px;">
+              <span id="page-title" style="font-size:12px; font-weight:600; color:#fff; letter-spacing:0.02em;">Heart Rate</span>
+            </div>
+          </div>
+
+          <!-- ── TOP DATA ── -->
+          <div class="hud-top-data" id="hud-top-data">
+            <div class="divider"></div>
+            <!-- Large value -->
+            <span class="value-large" id="top-value">145</span>
+            <span class="value-unit" id="top-unit">bpm</span>
+
+            <div style="flex:1;"></div>
+
+            <!-- Phase timer capsule -->
+            <span class="capsule" id="phase-capsule" style="background:#EE7744; color:#fff; height:18px; margin-right:6px;">0:12:34</span>
+
+            <!-- Warm badge -->
+            <span class="capsule" id="warm-badge" style="background:#FFFF00; color:#000; width:22px; height:22px; font-size:10px; font-weight:700;">3</span>
+          </div>
+
+          <!-- ── MAIN TIMER ── -->
+          <div class="hud-main-timer" id="hud-main-timer">
+            <div class="divider"></div>
+            <!-- Page dots -->
+            <div class="page-dots" id="page-dots">
+              <div class="dot active" data-dot="0"></div>
+              <div class="dot" data-dot="1"></div>
+              <div class="dot" data-dot="2"></div>
+              <div class="dot" data-dot="3"></div>
+              <div class="dot" data-dot="4"></div>
+            </div>
+            <div class="screen-content" id="timer-content">
+              <span class="main-timer-text" id="main-timer">0:42:17</span>
+            </div>
+          </div>
+
+          <!-- ── BOTTOM DATA ── -->
+          <div class="hud-bottom-data" id="hud-bottom-data">
+            <div class="divider"></div>
+            <span class="value-large" id="bottom-value" style="font-size:22px;">38.2</span>
+            <span class="value-unit" id="bottom-unit">°C</span>
+
+            <div style="flex:1;"></div>
+
+            <!-- Cool timer capsule -->
+            <span class="capsule" id="cool-capsule" style="background:#1E90FF; color:#fff; height:18px; margin-right:6px;">0:08:51</span>
+
+            <!-- Cool badge -->
+            <span class="capsule" id="cool-badge" style="background:#1E90FF; color:#fff; width:22px; height:22px; font-size:10px; font-weight:700;">2</span>
+          </div>
+
+          <!-- ── BOTTOM LABEL ── -->
+          <div class="hud-bottom-label" id="hud-bottom-label">
+            <!-- Icon -->
+            <span id="bottom-icon" style="font-size:14px;">🌡️</span>
+            <span id="bottom-label" style="font-size:10px; font-weight:600; color:#fff; letter-spacing:0.05em;">Ext. temp.</span>
+          </div>
+
+          <!-- ── FOOTER ── -->
+          <div class="hud-footer" id="hud-footer">
+            <!-- Battery icon left -->
+            <span style="position:absolute; left:14px; font-size:9px; color:#00DD44;">⬛</span>
+            <svg style="position:absolute; left:12px;" width="18" height="10" viewBox="0 0 18 10">
+              <rect x="0" y="1" width="15" height="8" rx="2" fill="none" stroke="white" stroke-width="1.2"/>
+              <rect x="15" y="3" width="2" height="4" rx="1" fill="white"/>
+              <rect x="2" y="3" width="10" height="4" rx="1" fill="#00DD44"/>
+            </svg>
+            <!-- Duration capsule center -->
+            <span class="capsule" id="footer-duration" style="background:rgba(0,0,0,0.6); color:#fff; border:1px solid rgba(255,255,255,0.1); font-size:9px; height:18px; padding:0 10px;">18.5 hrs</span>
+          </div>
+
+        </div><!-- /hud-panel -->
+      </div><!-- /watch-shell -->
+
+      <!-- ── Page navigation ── -->
+      <div style="display:flex; align-items:center; gap:10px; margin-top:4px;">
+        <button class="nav-btn" id="btn-prev" onclick="navigatePage(-1)">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M11 2L5 8l6 6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+          Prev
+        </button>
+        <div style="display:flex; gap:5px;">
+          <button onclick="goToPage(0)" class="dot-nav" data-pg="0" style="width:8px;height:8px;border-radius:50%;background:#ff4400;border:none;cursor:pointer;"></button>
+          <button onclick="goToPage(1)" class="dot-nav" data-pg="1" style="width:8px;height:8px;border-radius:50%;background:#30363d;border:none;cursor:pointer;"></button>
+          <button onclick="goToPage(2)" class="dot-nav" data-pg="2" style="width:8px;height:8px;border-radius:50%;background:#30363d;border:none;cursor:pointer;"></button>
+          <button onclick="goToPage(3)" class="dot-nav" data-pg="3" style="width:8px;height:8px;border-radius:50%;background:#30363d;border:none;cursor:pointer;"></button>
+          <button onclick="goToPage(4)" class="dot-nav" data-pg="4" style="width:8px;height:8px;border-radius:50%;background:#30363d;border:none;cursor:pointer;"></button>
+        </div>
+        <button class="nav-btn" id="btn-next" onclick="navigatePage(1)">
+          Next
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M5 2l6 6-6 6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <!-- ── Phase toggle ── -->
+      <div style="display:flex; gap:10px; margin-top:4px;">
+        <button class="phase-btn" id="btn-warming" onclick="setPhase(true)" style="background:#CC4422; color:#fff;">
+          🔥 Warming
+        </button>
+        <button class="phase-btn" id="btn-cooling" onclick="setPhase(false)" style="background:transparent; color:#55AADD; border:1px solid #2266AA;">
+          ❄️ Cooling
+        </button>
+      </div>
+
+    </div><!-- /watch preview -->
+
+    <!-- ── Control Panel ── -->
+    <div class="control-panel">
+      <h3 style="margin:0 0 16px; font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:0.1em; color:#8b949e;">Session Data</h3>
+
+      <div class="stat-row">
+        <span class="stat-label">Phase</span>
+        <span class="stat-value" id="ctrl-phase" style="color:#CC4422;">Warming</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Session time</span>
+        <span class="stat-value" id="ctrl-session">0:42:17</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Phase time</span>
+        <span class="stat-value" id="ctrl-phase-time">0:12:34</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Warm cycles</span>
+        <span class="stat-value" id="ctrl-warm">3</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Cool cycles</span>
+        <span class="stat-value" id="ctrl-cool">2</span>
+      </div>
+
+      <h3 style="margin:20px 0 16px; font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:0.1em; color:#8b949e;">Metrics</h3>
+
+      <div class="stat-row">
+        <span class="stat-label">Heart rate</span>
+        <span class="stat-value" id="ctrl-hr">145 bpm</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">HR Zone</span>
+        <span class="stat-value" style="color:#FFFF00;" id="ctrl-hrz">Z4</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Temperature</span>
+        <span class="stat-value" id="ctrl-temp">38.2 °C</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Steps (session)</span>
+        <span class="stat-value" id="ctrl-steps">847</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Calories</span>
+        <span class="stat-value" id="ctrl-cal">312 kCal</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Stress score</span>
+        <span class="stat-value" id="ctrl-stress">62</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Energy rate</span>
+        <span class="stat-value" id="ctrl-energy">7.4 kCal/min</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Respiration</span>
+        <span class="stat-value" id="ctrl-resp">18 b/min</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">SpO2</span>
+        <span class="stat-value" id="ctrl-spo2">97 %</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Battery</span>
+        <span class="stat-value" style="color:#00DD44;">87 %</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Cool total</span>
+        <span class="stat-value" id="ctrl-cool-time">0:08:51</span>
+      </div>
+
+      <h3 style="margin:20px 0 16px; font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:0.1em; color:#8b949e;">Settings</h3>
+
+      <div class="stat-row">
+        <span class="stat-label">Alarm</span>
+        <span class="stat-value">10 min</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Sounds</span>
+        <span class="stat-value" style="color:#3fb950;">On</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Vibration</span>
+        <span class="stat-value" style="color:#3fb950;">On</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">FIT mode</span>
+        <span class="stat-value">Recommended</span>
+      </div>
+    </div><!-- /control-panel -->
+
+    <!-- ── Screen Gallery ── -->
+    <div style="flex:1; min-width:280px;">
+      <h2 style="font-size:16px; font-weight:700; margin:0 0 16px; letter-spacing:-0.2px;">All 5 Screens</h2>
+      <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:16px;">
+
+        <!-- Gallery item template - repeated for each screen -->
+        <div class="gallery-item" data-page="0" onclick="goToPage(0)" style="cursor:pointer;">
+          <div class="gallery-watch warming" style="border-radius:50%; overflow:hidden; border:6px solid #1a1a1a; aspect-ratio:1; background:#3A0A10; display:flex; flex-direction:column; padding:8px; box-shadow:0 0 0 1.5px #CC4422, 0 4px 16px rgba(204,68,34,0.3);">
+            <div style="height:8%; background:#4A1018; display:flex; align-items:flex-end; padding:0 4px 2px; gap:3px;">
+              <div style="height:2px; flex:1; background:linear-gradient(to right, #CC4422, #DD5533, #EE7744, #FF9955, #FFFF00);"></div>
+            </div>
+            <div style="height:16%; display:flex; align-items:center; padding:0 4px; gap:2px;">
+              <span style="font-size:6px; font-family:'JetBrains Mono',monospace; font-weight:700; color:#fff;">145</span>
+              <span style="font-size:5px; color:#BBBBBB; font-family:'JetBrains Mono',monospace;">bpm</span>
+            </div>
+            <div style="height:30%; display:flex; align-items:center; justify-content:center;">
+              <span style="font-size:9px; font-family:'JetBrains Mono',monospace; font-weight:700; color:#fff; letter-spacing:1px;">0:42:17</span>
+            </div>
+            <div style="height:16%; display:flex; align-items:center; padding:0 4px; gap:2px;">
+              <span style="font-size:6px; font-family:'JetBrains Mono',monospace; font-weight:700; color:#fff;">38.2</span>
+              <span style="font-size:5px; color:#BBBBBB; font-family:'JetBrains Mono',monospace;">°C</span>
+            </div>
+            <div style="height:14%; display:flex; align-items:center; justify-content:center;">
+              <span style="font-size:5.5px; color:#fff; font-weight:600;">🌡️ Ext. temp.</span>
+            </div>
+            <div style="flex:1; background:#200508; display:flex; align-items:center; justify-content:center;">
+              <span style="font-size:5px; color:#fff; font-family:'JetBrains Mono',monospace;">18.5 hrs</span>
+            </div>
+          </div>
+          <p style="font-size:11px; font-weight:600; text-align:center; margin:6px 0 2px; color:#e6edf3;">Heart Rate</p>
+          <p style="font-size:10px; text-align:center; color:#8b949e; font-family:'JetBrains Mono',monospace; margin:0;">BPM · Page 1</p>
+        </div>
+
+        <div class="gallery-item" data-page="1" onclick="goToPage(1)" style="cursor:pointer;">
+          <div style="border-radius:50%; overflow:hidden; border:6px solid #1a1a1a; aspect-ratio:1; background:#3A0A10; display:flex; flex-direction:column; padding:8px; box-shadow:0 0 0 1.5px #CC4422, 0 4px 16px rgba(204,68,34,0.3);">
+            <div style="height:8%; background:#4A1018; display:flex; align-items:flex-end; padding:0 4px 2px;">
+              <div style="height:2px; flex:1; background:linear-gradient(to right, #CC4422, #DD5533, #EE7744, #FF9955, #FFFF00);"></div>
+            </div>
+            <div style="height:16%; display:flex; align-items:center; padding:0 4px; gap:2px;">
+              <span style="font-size:6px; font-family:'JetBrains Mono',monospace; font-weight:700; color:#fff;">847</span>
+              <span style="font-size:5px; color:#BBBBBB; font-family:'JetBrains Mono',monospace;">steps</span>
+            </div>
+            <div style="height:30%; display:flex; align-items:center; justify-content:center;">
+              <span style="font-size:9px; font-family:'JetBrains Mono',monospace; font-weight:700; color:#fff; letter-spacing:1px;">0:42:17</span>
+            </div>
+            <div style="height:16%; display:flex; align-items:center; padding:0 4px; gap:2px;">
+              <span style="font-size:6px; font-family:'JetBrains Mono',monospace; font-weight:700; color:#fff;">312</span>
+              <span style="font-size:5px; color:#BBBBBB; font-family:'JetBrains Mono',monospace;">kCal</span>
+            </div>
+            <div style="height:14%; display:flex; align-items:center; justify-content:center;">
+              <span style="font-size:5.5px; color:#fff; font-weight:600;">⚡ Calories</span>
+            </div>
+            <div style="flex:1; background:#200508; display:flex; align-items:center; justify-content:center;">
+              <span style="font-size:5px; color:#fff; font-family:'JetBrains Mono',monospace;">18.5 hrs</span>
+            </div>
+          </div>
+          <p style="font-size:11px; font-weight:600; text-align:center; margin:6px 0 2px; color:#e6edf3;">Steps</p>
+          <p style="font-size:10px; text-align:center; color:#8b949e; font-family:'JetBrains Mono',monospace; margin:0;">Steps · Page 2</p>
+        </div>
+
+        <div class="gallery-item" data-page="2" onclick="goToPage(2)" style="cursor:pointer;">
+          <div style="border-radius:50%; overflow:hidden; border:6px solid #1a1a1a; aspect-ratio:1; background:#3A0A10; display:flex; flex-direction:column; padding:8px; box-shadow:0 0 0 1.5px #CC4422, 0 4px 16px rgba(204,68,34,0.3);">
+            <div style="height:8%; background:#4A1018; display:flex; align-items:flex-end; padding:0 4px 2px;">
+              <div style="height:2px; flex:1; background:linear-gradient(to right, #CC4422, #DD5533, #EE7744, #FF9955, #FFFF00);"></div>
+            </div>
+            <div style="height:16%; display:flex; align-items:center; padding:0 4px; gap:2px;">
+              <span style="font-size:6px; font-family:'JetBrains Mono',monospace; font-weight:700; color:#fff;">62</span>
+              <span style="font-size:5px; color:#BBBBBB; font-family:'JetBrains Mono',monospace;">score</span>
+            </div>
+            <div style="height:30%; display:flex; align-items:center; justify-content:center;">
+              <span style="font-size:9px; font-family:'JetBrains Mono',monospace; font-weight:700; color:#fff; letter-spacing:1px;">0:42:17</span>
+            </div>
+            <div style="height:16%; display:flex; align-items:center; padding:0 4px; gap:2px;">
+              <span style="font-size:6px; font-family:'JetBrains Mono',monospace; font-weight:700; color:#fff;">7.4</span>
+              <span style="font-size:5px; color:#BBBBBB; font-family:'JetBrains Mono',monospace;">kCal/m</span>
+            </div>
+            <div style="height:14%; display:flex; align-items:center; justify-content:center;">
+              <span style="font-size:5.5px; color:#fff; font-weight:600;">⚡ Energy</span>
+            </div>
+            <div style="flex:1; background:#200508; display:flex; align-items:center; justify-content:center;">
+              <span style="font-size:5px; color:#fff; font-family:'JetBrains Mono',monospace;">18.5 hrs</span>
+            </div>
+          </div>
+          <p style="font-size:11px; font-weight:600; text-align:center; margin:6px 0 2px; color:#e6edf3;">Stress</p>
+          <p style="font-size:10px; text-align:center; color:#8b949e; font-family:'JetBrains Mono',monospace; margin:0;">Score · Page 3</p>
+        </div>
+
+        <div class="gallery-item" data-page="3" onclick="goToPage(3)" style="cursor:pointer;">
+          <div style="border-radius:50%; overflow:hidden; border:6px solid #1a1a1a; aspect-ratio:1; background:#3A0A10; display:flex; flex-direction:column; padding:8px; box-shadow:0 0 0 1.5px #CC4422, 0 4px 16px rgba(204,68,34,0.3);">
+            <div style="height:8%; background:#4A1018; display:flex; align-items:flex-end; padding:0 4px 2px;">
+              <div style="height:2px; flex:1; background:linear-gradient(to right, #CC4422, #DD5533, #EE7744, #FF9955, #FFFF00);"></div>
+            </div>
+            <div style="height:16%; display:flex; align-items:center; padding:0 4px; gap:2px;">
+              <span style="font-size:6px; font-family:'JetBrains Mono',monospace; font-weight:700; color:#fff;">18</span>
+              <span style="font-size:5px; color:#BBBBBB; font-family:'JetBrains Mono',monospace;">b/min</span>
+            </div>
+            <div style="height:30%; display:flex; align-items:center; justify-content:center;">
+              <span style="font-size:9px; font-family:'JetBrains Mono',monospace; font-weight:700; color:#fff; letter-spacing:1px;">0:42:17</span>
+            </div>
+            <div style="height:16%; display:flex; align-items:center; padding:0 4px; gap:2px;">
+              <span style="font-size:6px; font-family:'JetBrains Mono',monospace; font-weight:700; color:#fff;">97</span>
+              <span style="font-size:5px; color:#BBBBBB; font-family:'JetBrains Mono',monospace;">SpO2</span>
+            </div>
+            <div style="height:14%; display:flex; align-items:center; justify-content:center;">
+              <span style="font-size:5.5px; color:#fff; font-weight:600;">🫁 Oxygen</span>
+            </div>
+            <div style="flex:1; background:#200508; display:flex; align-items:center; justify-content:center;">
+              <span style="font-size:5px; color:#fff; font-family:'JetBrains Mono',monospace;">18.5 hrs</span>
+            </div>
+          </div>
+          <p style="font-size:11px; font-weight:600; text-align:center; margin:6px 0 2px; color:#e6edf3;">Respiration</p>
+          <p style="font-size:10px; text-align:center; color:#8b949e; font-family:'JetBrains Mono',monospace; margin:0;">BRPM · Page 4</p>
+        </div>
+
+        <div class="gallery-item" data-page="4" onclick="goToPage(4)" style="cursor:pointer;">
+          <div style="border-radius:50%; overflow:hidden; border:6px solid #1a1a1a; aspect-ratio:1; background:#3A0A10; display:flex; flex-direction:column; padding:8px; box-shadow:0 0 0 1.5px #CC4422, 0 4px 16px rgba(204,68,34,0.3);">
+            <div style="height:8%; background:#4A1018; display:flex; align-items:flex-end; padding:0 4px 2px;">
+              <div style="height:2px; flex:1; background:linear-gradient(to right, #CC4422, #DD5533, #EE7744, #FF9955, #FFFF00);"></div>
+            </div>
+            <div style="height:16%; display:flex; align-items:center; padding:0 4px; gap:2px;">
+              <span style="font-size:7px; font-family:'JetBrains Mono',monospace; font-weight:700; color:#fff;">9:41</span>
+            </div>
+            <div style="height:30%; display:flex; align-items:center; justify-content:center;">
+              <span style="font-size:9px; font-family:'JetBrains Mono',monospace; font-weight:700; color:#fff; letter-spacing:1px;">0:42:17</span>
+            </div>
+            <div style="height:16%; display:flex; align-items:center; padding:0 4px; gap:2px;">
+              <span style="font-size:6px; font-family:'JetBrains Mono',monospace; font-weight:700; color:#fff;">87.0</span>
+              <span style="font-size:5px; color:#BBBBBB; font-family:'JetBrains Mono',monospace;">%</span>
+            </div>
+            <div style="height:14%; display:flex; align-items:center; justify-content:center;">
+              <span style="font-size:5.5px; color:#fff; font-weight:600;">🔋 Battery</span>
+            </div>
+            <div style="flex:1; background:#200508; display:flex; align-items:center; justify-content:center;">
+              <span style="font-size:5px; color:#fff; font-family:'JetBrains Mono',monospace;">18.5 hrs</span>
+            </div>
+          </div>
+          <p style="font-size:11px; font-weight:600; text-align:center; margin:6px 0 2px; color:#e6edf3;">Time</p>
+          <p style="font-size:10px; text-align:center; color:#8b949e; font-family:'JetBrains Mono',monospace; margin:0;">Clock · Page 5</p>
+        </div>
+
+      </div><!-- /grid -->
+
+      <!-- ── Color / Theme Guide ── -->
+      <div style="margin-top:32px;">
+        <h2 style="font-size:16px; font-weight:700; margin:0 0 16px;">Theme Palette</h2>
+        <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(100px,1fr)); gap:10px;">
+
+          <div style="background:#161b22; border:1px solid #30363d; border-radius:10px; padding:10px; text-align:center;">
+            <div style="height:32px; background:linear-gradient(135deg,#CC4422,#FF9955,#FFFF00); border-radius:6px; margin-bottom:8px;"></div>
+            <p style="font-size:10px; font-weight:700; margin:0 0 2px; color:#fff;">Heat Gradient</p>
+            <p style="font-size:9px; font-family:'JetBrains Mono',monospace; color:#8b949e; margin:0;">Warming phase</p>
+          </div>
+
+          <div style="background:#161b22; border:1px solid #30363d; border-radius:10px; padding:10px; text-align:center;">
+            <div style="height:32px; background:linear-gradient(135deg,#2266AA,#55AADD,#00CCFF); border-radius:6px; margin-bottom:8px;"></div>
+            <p style="font-size:10px; font-weight:700; margin:0 0 2px; color:#fff;">Cool Gradient</p>
+            <p style="font-size:9px; font-family:'JetBrains Mono',monospace; color:#8b949e; margin:0;">Cooling phase</p>
+          </div>
+
+          <div style="background:#161b22; border:1px solid #30363d; border-radius:10px; padding:10px; text-align:center;">
+            <div style="height:32px; background:#3A0A10; border-radius:6px; margin-bottom:8px; border:1px solid #CC4422;"></div>
+            <p style="font-size:10px; font-weight:700; margin:0 0 2px; color:#fff;">Warm Panel</p>
+            <p style="font-size:9px; font-family:'JetBrains Mono',monospace; color:#8b949e; margin:0;">#3A0A10</p>
+          </div>
+
+          <div style="background:#161b22; border:1px solid #30363d; border-radius:10px; padding:10px; text-align:center;">
+            <div style="height:32px; background:#0A1A3A; border-radius:6px; margin-bottom:8px; border:1px solid #2266AA;"></div>
+            <p style="font-size:10px; font-weight:700; margin:0 0 2px; color:#fff;">Cool Panel</p>
+            <p style="font-size:9px; font-family:'JetBrains Mono',monospace; color:#8b949e; margin:0;">#0A1A3A</p>
+          </div>
+
+          <div style="background:#161b22; border:1px solid #30363d; border-radius:10px; padding:10px; text-align:center;">
+            <div style="height:32px; background:#1E90FF; border-radius:6px; margin-bottom:8px;"></div>
+            <p style="font-size:10px; font-weight:700; margin:0 0 2px; color:#fff;">Capsule Blue</p>
+            <p style="font-size:9px; font-family:'JetBrains Mono',monospace; color:#8b949e; margin:0;">#1E90FF</p>
+          </div>
+
+          <div style="background:#161b22; border:1px solid #30363d; border-radius:10px; padding:10px; text-align:center;">
+            <div style="height:32px; background:#00DD44; border-radius:6px; margin-bottom:8px;"></div>
+            <p style="font-size:10px; font-weight:700; margin:0 0 2px; color:#fff;">Battery Green</p>
+            <p style="font-size:9px; font-family:'JetBrains Mono',monospace; color:#8b949e; margin:0;">#00DD44</p>
+          </div>
+
+        </div>
+      </div>
+
+    </div><!-- /gallery column -->
+
+  </div><!-- /main layout -->
+</main>
+
+<!-- ═══════════════════════════════════════════════════ FOOTER ═══ -->
+<footer style="border-top:1px solid #30363d; background:#161b22; padding:32px 24px; margin-top:60px;">
+  <div style="max-width:1100px; margin:0 auto; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
+    <p style="font-family:'JetBrains Mono',monospace; font-size:12px; color:#8b949e; margin:0;">
+      © 2024 CoreHeat · Garmin Connect IQ 6.2+ · Epix Gen 2 · 416×416px
+    </p>
+    <div style="display:flex; gap:20px;">
+      <a href="#" style="font-size:12px; color:#8b949e; text-decoration:none;">Documentation</a>
+      <a href="#" style="font-size:12px; color:#8b949e; text-decoration:none;">SDK Download</a>
+      <a href="#" style="font-size:12px; color:#8b949e; text-decoration:none;">Support</a>
+    </div>
+  </div>
+</footer>
+
+<!-- ═══════════════════════════════════════════════════ SCRIPT ═══ -->
+<script>
+  // ── State ──
+  var currentPage  = 0;
+  var isWarming    = true;
+
+  // ── Page definitions (mirrors HudPageView.mc buildCurrentPage) ──
+  const PAGES = [
+    {
+      title:       'Heart Rate',
+      topValue:    '145',
+      topUnit:     'bpm',
+      bottomValue: '38.2',
+      bottomUnit:  '°C',
+      bottomLabel: 'Ext. temp.',
+      bottomIcon:  '🌡️',
+      screenLabel: 'Screen 1 / 5 — Heart Rate',
+    },
+    {
+      title:       'Steps',
+      topValue:    '847',
+      topUnit:     'steps',
+      bottomValue: '312',
+      bottomUnit:  'kCal',
+      bottomLabel: 'Calories',
+      bottomIcon:  '⚡',
+      screenLabel: 'Screen 2 / 5 — Steps',
+    },
+    {
+      title:       'Stress',
+      topValue:    '62',
+      topUnit:     'score',
+      bottomValue: '7.4',
+      bottomUnit:  'kCal/min',
+      bottomLabel: 'Energy',
+      bottomIcon:  '⚡',
+      screenLabel: 'Screen 3 / 5 — Stress',
+    },
+    {
+      title:       'Respiration',
+      topValue:    '18',
+      topUnit:     'b/min',
+      bottomValue: '97',
+      bottomUnit:  'SpO2',
+      bottomLabel: 'Oxygen',
+      bottomIcon:  '🫁',
+      screenLabel: 'Screen 4 / 5 — Respiration',
+    },
+    {
+      title:       'Time',
+      topValue:    '9:41',
+      topUnit:     '',
+      bottomValue: '87.0',
+      bottomUnit:  '%',
+      bottomLabel: 'Battery',
+      bottomIcon:  '🔋',
+      screenLabel: 'Screen 5 / 5 — Time / Clock',
+    },
+  ];
+
+  function applyPhase(warming) {
+    const panel      = document.getElementById('hud-panel');
+    const shell      = document.getElementById('watch-shell');
+    const strip1     = document.getElementById('strip-1');
+    const strip2     = document.getElementById('strip-2');
+    const strip3     = document.getElementById('strip-3');
+    const strip4     = document.getElementById('strip-4');
+    const strip5     = document.getElementById('strip-5');
+    const phaseCap   = document.getElementById('phase-capsule');
+    const warmBadge  = document.getElementById('warm-badge');
+    const btnW       = document.getElementById('btn-warming');
+    const btnC       = document.getElementById('btn-cooling');
+    const ctrlPhase  = document.getElementById('ctrl-phase');
+    const ctrlHrz    = document.getElementById('ctrl-hrz');
+    const zBadge     = document.getElementById('z-badge');
+
+    if (warming) {
+      panel.className = 'hud-panel warming';
+      shell.className = 'watch-shell watch-warming';
+
+      strip1.style.background = '#CC4422';
+      strip2.style.background = '#DD5533';
+      strip3.style.background = '#EE7744';
+      strip4.style.background = '#FF9955';
+      strip5.style.background = '#FFFF00';
+
+      phaseCap.style.background = '#EE7744';
+      warmBadge.style.background = '#FFFF00';
+      warmBadge.style.color = '#000';
+
+      btnW.style.background = '#CC4422';
+      btnW.style.color = '#fff';
+      btnW.style.border = 'none';
+      btnC.style.background = 'transparent';
+      btnC.style.color = '#55AADD';
+      btnC.style.border = '1px solid #2266AA';
+
+      ctrlPhase.textContent = 'Warming';
+      ctrlPhase.style.color = '#CC4422';
+      ctrlHrz.style.color = '#FFFF00';
+    } else {
+      panel.className = 'hud-panel cooling';
+      shell.className = 'watch-shell watch-cooling';
+
+      strip1.style.background = '#2266AA';
+      strip2.style.background = '#3388CC';
+      strip3.style.background = '#55AADD';
+      strip4.style.background = '#88CCEE';
+      strip5.style.background = '#00CCFF';
+
+      phaseCap.style.background = '#55AADD';
+      warmBadge.style.background = '#00CCFF';
+      warmBadge.style.color = '#000';
+
+      btnC.style.background = '#2266AA';
+      btnC.style.color = '#fff';
+      btnC.style.border = 'none';
+      btnW.style.background = 'transparent';
+      btnW.style.color = '#EE7744';
+      btnW.style.border = '1px solid #CC4422';
+
+      ctrlPhase.textContent = 'Cooling';
+      ctrlPhase.style.color = '#00CCFF';
+      ctrlHrz.style.color = '#00CCFF';
+    }
+  }
+
+  function applyPage(idx) {
+    const pg = PAGES[idx];
+
+    // Page title & values
+    document.getElementById('page-title').textContent   = pg.title;
+    document.getElementById('top-value').textContent    = pg.topValue;
+    document.getElementById('top-unit').textContent     = pg.topUnit;
+    document.getElementById('bottom-value').textContent = pg.bottomValue;
+    document.getElementById('bottom-unit').textContent  = pg.bottomUnit;
+    document.getElementById('bottom-label').textContent = pg.bottomLabel;
+    document.getElementById('bottom-icon').textContent  = pg.bottomIcon;
+    document.getElementById('screen-chip').textContent  = pg.screenLabel;
+
+    // Page dots in watch
+    document.querySelectorAll('.dot').forEach((d, i) => {
+      d.classList.toggle('active', i === idx);
+    });
+
+    // External dot-nav buttons
+    document.querySelectorAll('.dot-nav').forEach(b => {
+      const pg_num = parseInt(b.dataset.pg);
+      b.style.background = (pg_num === idx) ? (isWarming ? '#CC4422' : '#2266AA') : '#30363d';
+    });
+
+    // Gallery highlight
+    document.querySelectorAll('.gallery-item').forEach(el => {
+      const active = parseInt(el.dataset.page) === idx;
+      el.style.opacity = active ? '1' : '0.5';
+      el.style.transform = active ? 'scale(1.04)' : 'scale(1)';
+      el.style.transition = 'all 0.2s ease';
+    });
+  }
+
+  function navigatePage(dir) {
+    currentPage = (currentPage + dir + 5) % 5;
+    applyPage(currentPage);
+  }
+
+  function goToPage(idx) {
+    currentPage = idx;
+    applyPage(idx);
+  }
+
+  function setPhase(warming) {
+    isWarming = warming;
+    applyPhase(warming);
+    // Refresh dot-nav colors
+    applyPage(currentPage);
+  }
+
+  // ── Boot ──
+  applyPhase(true);
+  applyPage(0);
+</script>
+
+</body>
+</html>

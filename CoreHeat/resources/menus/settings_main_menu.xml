@@ -1,0 +1,7 @@
+<menu id="SettingsMainMenu" title="@Strings.SettingsMenuTitle" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
+    <menu-item id="TimeAlarm" label="@Strings.MenuTimeAlarm"/>
+    <menu-item id="Sounds" label="@Strings.MenuSounds"/>
+    <menu-item id="Vibrations" label="@Strings.MenuVibrations"/>
+    <menu-item id="FirstPhase" label="@Strings.MenuFirstPhase"/>
+    <menu-item id="FitFileSetting" label="@Strings.MenuFitFile"/>
+</menu>

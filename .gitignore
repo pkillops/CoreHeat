@@ -1,0 +1,27 @@
+# Garmin Connect IQ build artifacts
+CoreHeat/bin/
+CoreHeat/gen/
+CoreHeat/mir/
+CoreHeat/external-mir/
+CoreHeat/internal-mir/
+
+# Compiled binaries
+*.prg
+*.prg.debug.xml
+
+# Developer keys — never commit these
+*.der
+*.pem
+*.p12
+developer_key
+developer_key.*
+
+# VS Code local settings (keep .vscode/settings.json and launch.json)
+.vscode/.storage/
+
+# Claude local settings (may contain tokens)
+.claude/
+
+# macOS
+.DS_Store
+**/.DS_Store

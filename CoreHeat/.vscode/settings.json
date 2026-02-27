@@ -1,0 +1,5 @@
+{
+    "monkeyC.jungleFiles": "${workspaceFolder}/monkey.jungle",
+    "monkeyC.developerKeyPath": "/Users/pkillops/Documents/Garmin/developer_key.der",
+    "monkeyC.relativeOutputPath": "bin"
+}

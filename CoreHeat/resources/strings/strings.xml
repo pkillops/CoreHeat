@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<strings>
+    <string id="AppName">CoreHeat</string>
+    <string id="prompt">Press Start</string>
+
+    <string id="FitFileModeTitle">FIT File Setting</string>
+    <string id="FitFileModeRecommended">Recommended</string>
+    <string id="FitFileModeHealth">Health monitoring</string>
+
+    <string id="SettingsMenuTitle">Settings</string>
+    <string id="MenuTimeAlarm">Time alarm</string>
+    <string id="MenuSounds">Sounds</string>
+    <string id="MenuVibrations">Vibrations</string>
+    <string id="MenuFirstPhase">First phase</string>
+    <string id="MenuFitFile">FIT file setting</string>
+
+    <string id="TimeAlarmMenuTitle">Time Alarm</string>
+    <string id="Alarm5">5 min</string>
+    <string id="Alarm10">10 min</string>
+    <string id="Alarm15">15 min</string>
+    <string id="Alarm20">20 min</string>
+
+    <string id="SoundsMenuTitle">Sounds</string>
+    <string id="SoundsOn">On</string>
+    <string id="SoundsOff">Off</string>
+
+    <string id="VibrationsMenuTitle">Vibrations</string>
+    <string id="VibrationsOn">On</string>
+    <string id="VibrationsOff">Off</string>
+
+    <string id="FirstPhaseMenuTitle">First Phase</string>
+    <string id="StartWarming">Warming up</string>
+    <string id="StartCooling">Cooling down</string>
+
+    <string id="FitFileMenuTitle">FIT File</string>
+</strings>
